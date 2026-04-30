@@ -29,6 +29,7 @@
 
     let isDraggingToolbar = false;
     let toolbarOffsetX, toolbarOffsetY;
+    let isToolbarMinimized = false;
 
     // --- Helper Functions --- (No changes)
     function hexToRgba(hex, alpha = 1) {
@@ -155,7 +156,7 @@
                     </div>
                     <div class="${PREFIX}drag-handle"></div>
                 </div>
-                
+
                 <!-- Second Row: Controls and Actions -->
                 <div class="${PREFIX}toolbar-row">
 
@@ -191,14 +192,22 @@
                     </div>
                 </div>
             </div>
+            <button id="${PREFIX}minimize-button" class="${PREFIX}chrome-button ${PREFIX}chrome-button-floating" title="Minimize toolbar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 12h14"/></svg>
+            </button>
+            <div class="${PREFIX}toolbar-mini">
+                <div class="${PREFIX}drag-handle ${PREFIX}drag-handle-mini" title="Drag"></div>
+                <button id="${PREFIX}maximize-button" class="${PREFIX}tool-button ${PREFIX}chrome-button" title="Show toolbar">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>
+                </button>
+            </div>
         `;
         document.body.appendChild(toolbar);
 
         // Toolbar Dragging Logic
-        const dragHandle = toolbar.querySelector(`.${PREFIX}drag-handle`);
-        
-        // Ensure the drag handle is properly set up
-        if (dragHandle) {
+        const dragHandles = toolbar.querySelectorAll(`.${PREFIX}drag-handle`);
+
+        dragHandles.forEach(dragHandle => {
             // Mouse drag support
             dragHandle.addEventListener('mousedown', (e) => {
                 e.stopPropagation(); // Stop event from bubbling to parent elements
@@ -232,8 +241,8 @@
                 document.body.style.userSelect = 'none'; // Prevent text selection while dragging
                 e.preventDefault();
             });
-        }
-        
+        });
+
 
         // Toolbar Event Listeners
         toolbar.querySelectorAll(`.${PREFIX}tool-button[data-tool]`).forEach(button => {
@@ -259,6 +268,24 @@
         document.getElementById(`${PREFIX}undo-button`).addEventListener('click', undoOperation);
         document.getElementById(`${PREFIX}redo-button`).addEventListener('click', redoOperation);
         document.getElementById(`${PREFIX}clear-button`).addEventListener('click', clearCanvas);
+        document.getElementById(`${PREFIX}minimize-button`).addEventListener('click', () => setToolbarMinimized(true));
+        document.getElementById(`${PREFIX}maximize-button`).addEventListener('click', () => setToolbarMinimized(false));
+    }
+
+    function setToolbarMinimized(minimized) {
+        const tb = document.getElementById(TOOLBAR_ID);
+        if (!tb) return;
+        isToolbarMinimized = minimized;
+        tb.classList.toggle(`${PREFIX}minimized`, minimized);
+
+        // Keep the toolbar inside the viewport after the size change.
+        const rect = tb.getBoundingClientRect();
+        if (rect.right > window.innerWidth) {
+            tb.style.left = `${Math.max(0, window.innerWidth - rect.width - 4)}px`;
+        }
+        if (rect.bottom > window.innerHeight) {
+            tb.style.top = `${Math.max(0, window.innerHeight - rect.height - 4)}px`;
+        }
     }
 
     function addGlobalDragListeners() {
@@ -601,6 +628,80 @@
             .${PREFIX}text-input:focus {
                 border-color: #4800a0 !important;
                 box-shadow: 0 2px 12px rgba(98, 0, 217, 0.4) !important;
+            }
+
+            /* Minimize / maximize chrome buttons */
+            .${PREFIX}tool-button.${PREFIX}chrome-button {
+                padding: 4px 6px;
+                min-width: 28px;
+                min-height: 28px;
+                background: transparent;
+                border-color: transparent;
+                box-shadow: none;
+                opacity: 0.75;
+            }
+            .${PREFIX}tool-button.${PREFIX}chrome-button:hover {
+                opacity: 1;
+                background: rgba(255,255,255,0.08);
+                border-color: transparent;
+            }
+
+            /* Floating minimize button — small square anchored to the toolbar corner,
+               doesn't affect toolbar width */
+            .${PREFIX}toolbar { position: fixed; }
+            .${PREFIX}chrome-button-floating {
+                position: absolute;
+                top: -8px;
+                right: -8px;
+                width: 18px;
+                height: 18px;
+                padding: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: #2c3a47;
+                color: #d0d8e0;
+                border: 1px solid #11181f;
+                border-radius: 4px;
+                cursor: pointer;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+                opacity: 0.85;
+                transition: opacity 0.15s, background 0.15s;
+                z-index: 1;
+            }
+            .${PREFIX}chrome-button-floating:hover {
+                opacity: 1;
+                background: #3a4b5c;
+            }
+            .${PREFIX}toolbar.${PREFIX}minimized .${PREFIX}chrome-button-floating {
+                display: none;
+            }
+
+            /* Minimized state: hide full UI, show compact pill */
+            .${PREFIX}toolbar-mini { display: none; }
+            .${PREFIX}toolbar.${PREFIX}minimized {
+                padding: 4px 6px;
+            }
+            .${PREFIX}toolbar.${PREFIX}minimized .${PREFIX}toolbar-rows {
+                display: none;
+            }
+            .${PREFIX}toolbar.${PREFIX}minimized .${PREFIX}toolbar-mini {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+            .${PREFIX}drag-handle-mini {
+                margin-right: 0;
+            }
+
+            /* On small screens the toolbar is full-width by default —
+               shrink to fit when minimized so it doesn't stretch across the screen. */
+            @media (max-width: 480px) {
+                .${PREFIX}toolbar.${PREFIX}minimized {
+                    left: auto;
+                    right: 10px;
+                    width: auto;
+                }
             }
         `;
         document.head.appendChild(style);
